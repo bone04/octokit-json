@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-
+import { handleGitHubFileRequest, type ApiResult } from "@/lib/githubFile"
 type GitHubFile = {
   sha: string;
   htmlUrl: string;
@@ -35,30 +35,48 @@ export default function Home() {
     validJson = false;
   }
 
-  async function requestFile(
-    method: "GET" | "PUT" | "DELETE",
-    body?: { content?: string },
-  ): Promise<ApiResult> {
-    const params = new URLSearchParams({
-      owner: owner.trim(),
-      repo: repo.trim(),
-      path: path.trim(),
-      ...(branch.trim() ? { ref: branch.trim() } : {}),
-    });
-    const response = await fetch(`/api/file?${params.toString()}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${token.trim()}`,
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-    const result = (await response.json()) as ApiResult;
-    if (!response.ok) {
-      throw new Error(result.error ?? "The GitHub request failed.");
+  // async function requestFile(
+  //   method: "GET" | "PUT" | "DELETE",
+  //   body?: { content?: string },
+  // ): Promise<ApiResult> {
+  //   const params = new URLSearchParams({
+  //     owner: owner.trim(),
+  //     repo: repo.trim(),
+  //     path: path.trim(),
+  //     ...(branch.trim() ? { ref: branch.trim() } : {}),
+  //   });
+  //   const response = await fetch(`/api/file?${params.toString()}`, {
+  //     method,
+  //     headers: {
+  //       Authorization: `Bearer ${token.trim()}`,
+  //       ...(body ? { "Content-Type": "application/json" } : {}),
+  //     },
+  //     ...(body ? { body: JSON.stringify(body) } : {}),
+  //   });
+  //   const result = (await response.json()) as ApiResult;
+  //   if (!response.ok) {
+  //     throw new Error(result.error ?? "The GitHub request failed.");
+  //   }
+  //   return result;
+  // }
+
+    async function requestFile(
+      method: "GET" | "PUT" | "DELETE",
+      body?: { content?: string },
+    ): Promise<ApiResult> {
+      return handleGitHubFileRequest(
+        method,
+        token,
+        {
+          owner,
+          repo,
+          path,
+          ...(branch.trim() ? { ref: branch } : {}),
+        },
+        body,
+      );
     }
-    return result;
-  }
+
 
   async function handleLoad(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
