@@ -7,14 +7,6 @@ type GitHubFile = {
   htmlUrl: string;
 };
 
-type ApiResult = {
-  error?: string;
-  content?: string;
-  sha?: string;
-  htmlUrl?: string;
-  commitUrl?: string;
-};
-
 export default function Home() {
   const [token, setToken] = useState("");
   const [owner, setOwner] = useState("");
