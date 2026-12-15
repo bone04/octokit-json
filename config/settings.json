@@ -1,5 +1,10 @@
 {
-
-
-    
+  "userId": 12345,
+  "username": "elara_quinn",
+  "email": "elara.quinn@example.com",
+  "firstName": "Elara",
+  "lastName": "Doe",
+  "age": 28,
+  "isActive": true,
+  "role": "user"
 }
