@@ -1,10 +1,22 @@
-{
-  "userId": 12345,
-  "username": "elara_quinn",
-  "email": "elara.quinn@example.com",
-  "firstName": "Elara",
-  "lastName": "Doe",
-  "age": 28,
-  "isActive": true,
-  "role": "user"
-}
+[
+  {
+    "userId": 12346,
+    "username": "elara_quinn",
+    "email": "elara.quinn@example.com",
+    "firstName": "Elara",
+    "lastName": "Doe",
+    "age": 28,
+    "isActive": true,
+    "role": "user"
+  },
+  {
+    "userId": 12345,
+    "username": "lorem_quinn",
+    "email": "lorem.quinn@example.com",
+    "firstName": "Lorem",
+    "lastName": "Lor",
+    "age": 27,
+    "isActive": true,
+    "role": "bronze"
+  }
+]
