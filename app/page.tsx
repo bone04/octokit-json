@@ -1,7 +1,12 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { handleGitHubFileRequest, type ApiResult } from "@/lib/githubFile"
+import {
+  handleGitHubFileRequest,
+  type ApiResult,
+  type RequestBody,
+} from "@/lib/githubFile";
+
 type GitHubFile = {
   sha: string;
   htmlUrl: string;
@@ -14,6 +19,8 @@ export default function Home() {
   const [path, setPath] = useState("config/settings.json");
   const [branch, setBranch] = useState("");
   const [content, setContent] = useState('{\n  \n}');
+  const [itemId, setItemId] = useState("");
+  const [arrayKey, setArrayKey] = useState("");
   const [file, setFile] = useState<GitHubFile | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -27,48 +34,22 @@ export default function Home() {
     validJson = false;
   }
 
-  // async function requestFile(
-  //   method: "GET" | "PUT" | "DELETE",
-  //   body?: { content?: string },
-  // ): Promise<ApiResult> {
-  //   const params = new URLSearchParams({
-  //     owner: owner.trim(),
-  //     repo: repo.trim(),
-  //     path: path.trim(),
-  //     ...(branch.trim() ? { ref: branch.trim() } : {}),
-  //   });
-  //   const response = await fetch(`/api/file?${params.toString()}`, {
-  //     method,
-  //     headers: {
-  //       Authorization: `Bearer ${token.trim()}`,
-  //       ...(body ? { "Content-Type": "application/json" } : {}),
-  //     },
-  //     ...(body ? { body: JSON.stringify(body) } : {}),
-  //   });
-  //   const result = (await response.json()) as ApiResult;
-  //   if (!response.ok) {
-  //     throw new Error(result.error ?? "The GitHub request failed.");
-  //   }
-  //   return result;
-  // }
-
-    async function requestFile(
-      method: "GET" | "PUT" | "DELETE",
-      body?: { content?: string },
-    ): Promise<ApiResult> {
-      return handleGitHubFileRequest(
-        method,
-        token,
-        {
-          owner,
-          repo,
-          path,
-          ...(branch.trim() ? { ref: branch } : {}),
-        },
-        body,
-      );
-    }
-
+  async function requestFile(
+    method: "GET" | "PUT" | "PATCH" | "DELETE",
+    body?: RequestBody,
+  ): Promise<ApiResult> {
+    return handleGitHubFileRequest(
+      method,
+      token,
+      {
+        owner,
+        repo,
+        path,
+        ...(branch.trim() ? { ref: branch } : {}),
+      },
+      body,
+    );
+  }
 
   async function handleLoad(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -105,6 +86,7 @@ export default function Home() {
       if (!result.sha || !result.htmlUrl) {
         throw new Error("GitHub saved the file but returned incomplete commit details.");
       }
+      if (result.content) setContent(result.content);
       setFile({ sha: result.sha, htmlUrl: result.htmlUrl });
       setNotice("Changes committed to GitHub.");
       setNoticeKind("success");
@@ -116,18 +98,64 @@ export default function Home() {
     }
   }
 
-  async function handleDelete() {
-    if (!window.confirm(`Permanently delete ${path} from ${owner}/${repo}?`)) return;
+  async function handlePatchById() {
+    if (!validJson) {
+      setNotice("Fix the JSON syntax in the editor before patching.");
+      setNoticeKind("error");
+      return;
+    }
     setBusy(true);
     setNotice("");
     try {
-      const result = await requestFile("DELETE");
-      setFile(null);
-      setContent('{\n  \n}');
-      setNotice("File deleted from GitHub.");
+      const result = await requestFile("PATCH", {
+        content,
+        ...(itemId.trim() ? { id: itemId.trim() } : {}),
+        ...(arrayKey.trim() ? { arrayKey: arrayKey.trim() } : {}),
+      });
+      if (!result.sha || !result.htmlUrl) {
+        throw new Error("GitHub patched the file but returned incomplete commit details.");
+      }
+      if (result.content) setContent(result.content);
+      setFile({ sha: result.sha, htmlUrl: result.htmlUrl });
+      setNotice(
+        itemId.trim()
+          ? `Patched item "${itemId.trim()}" on GitHub.`
+          : "Patched JSON object on GitHub.",
+      );
       setNoticeKind("success");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Unable to delete the file.");
+      setNotice(error instanceof Error ? error.message : "Unable to patch the file.");
+      setNoticeKind("error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteById() {
+    const trimmedId = itemId.trim();
+    if (!trimmedId) {
+      setNotice("Enter an Item ID to delete.");
+      setNoticeKind("error");
+      return;
+    }
+    if (!window.confirm(`Delete item "${trimmedId}" from ${path}?`)) return;
+
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await requestFile("DELETE", {
+        id: trimmedId,
+        ...(arrayKey.trim() ? { arrayKey: arrayKey.trim() } : {}),
+      });
+      if (result.content) setContent(result.content);
+      if (result.sha && result.htmlUrl) {
+        setFile({ sha: result.sha, htmlUrl: result.htmlUrl });
+      }
+      setItemId("");
+      setNotice(`Item "${trimmedId}" deleted from GitHub.`);
+      setNoticeKind("success");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to delete the item.");
       setNoticeKind("error");
     } finally {
       setBusy(false);
@@ -137,21 +165,31 @@ export default function Home() {
   return (
     <main className="shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="GitHub JSON Manager home">
+        <a className="brand" href="./" aria-label="GitHub JSON Manager home">
           <span className="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none">
               <path d="M7.5 3.75h6.75l4.5 4.5v12H7.5a2.25 2.25 0 0 1-2.25-2.25V6A2.25 2.25 0 0 1 7.5 3.75Z" />
               <path d="M14.25 3.75v4.5h4.5M9 13.5h6M9 16.5h6" />
             </svg>
           </span>
-          <span>GITHUB<span className="brand-light"> / JSON MANAGER</span></span>
+          <span>
+            GITHUB<span className="brand-light"> / JSON MANAGER</span>
+          </span>
         </a>
-        <span className="topbar-note"><span className="live-dot" /> PRIVATE BY DESIGN</span>
+        <span className="topbar-note">
+          <span className="live-dot" /> PRIVATE BY DESIGN
+        </span>
       </header>
 
       <section className="intro">
-        <div className="eyebrow"><span className="eyebrow-line" /> REPOSITORY TOOL</div>
-        <h1>Make a small change.<br /><span>Ship it with confidence.</span></h1>
+        <div className="eyebrow">
+          <span className="eyebrow-line" /> REPOSITORY TOOL
+        </div>
+        <h1>
+          Make a small change.
+          <br />
+          <span>Ship it with confidence.</span>
+        </h1>
         <p>Read, edit, and commit a JSON file without leaving your browser.</p>
       </section>
 
@@ -226,7 +264,11 @@ export default function Home() {
               />
             </label>
 
-            <button className="button button-primary load-button" type="submit" disabled={!targetReady || busy}>
+            <button
+              className="button button-primary load-button"
+              type="submit"
+              disabled={!targetReady || busy}
+            >
               {busy ? <span className="spinner" /> : <Icon name="download" />}
               {busy ? "Working…" : "Load JSON file"}
               {!busy && <span className="button-arrow">↗</span>}
@@ -245,7 +287,11 @@ export default function Home() {
               <span className={`file-indicator ${file ? "is-loaded" : ""}`} />
               <div>
                 <h2>{file ? path.split("/").pop() : "JSON editor"}</h2>
-                <p>{file ? `${owner}/${repo} · ${branch || "default branch"}` : "Load a file to begin editing"}</p>
+                <p>
+                  {file
+                    ? `${owner}/${repo} · ${branch || "default branch"}`
+                    : "Load a file to begin editing"}
+                </p>
               </div>
             </div>
             {file && (
@@ -256,7 +302,9 @@ export default function Home() {
           </div>
 
           <div className="editor-toolbar">
-            <div className="tab"><span className="json-badge">{"{}"}</span> <span>JSON</span></div>
+            <div className="tab">
+              <span className="json-badge">{"{}"}</span> <span>JSON</span>
+            </div>
             <div className="editor-meta">
               <span>{content.split("\n").length} lines</span>
               <span className={`syntax-state ${validJson ? "is-valid" : "is-invalid"}`}>
