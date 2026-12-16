@@ -161,6 +161,24 @@ export default function Home() {
       setBusy(false);
     }
   }
+  
+  async function handleDelete() {
+    if (!window.confirm(`Permanently delete ${path} from ${owner}/${repo}?`)) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await requestFile("DELETE");
+      setFile(null);
+      setContent('{\n  \n}');
+      setNotice("File deleted from GitHub.");
+      setNoticeKind("success");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to delete the file.");
+      setNoticeKind("error");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <main className="shell">
